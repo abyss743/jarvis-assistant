@@ -1,0 +1,9 @@
+faster-whisper
+sounddevice
+numpy
+keyboard
+requests
+pyttsx3
+comtypes; sys_platform == "win32"
+ddgs
+keyring

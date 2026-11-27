@@ -1,0 +1,10 @@
+[package]
+name = "jarvis-client"
+version = "0.1.0"
+edition = "2021"
+description = "Talks to the local connection that jarvis.py opens for the window"
+authors = ["abyss743"]
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

@@ -1,0 +1,206 @@
+# JARVIS: a private voice assistant for Windows, with a Rust HUD
+
+Created by **abyss743**.
+
+A voice assistant in the spirit of the one in the Iron Man films. It runs on your own PC, uses a
+**local** language model, and keeps your conversations, memories, calendar and files on your machine.
+A separate window, written in Rust with [GPUI](https://www.gpui.rs), shows a JARVIS-style heads-up
+display with the conversation, your timers and alarms.
+
+> This is a fan project inspired by the fictional J.A.R.V.I.S. It is not affiliated with or endorsed
+> by Marvel or Disney.
+
+## What it can do
+
+| You say | What happens |
+|---|---|
+| "Set a timer for ten minutes for the pasta" | Starts a timer. It beeps and speaks when it ends. |
+| "Wake me at 6:30 on weekdays" | Sets a repeating alarm. |
+| "What's the weather tomorrow?" | Looks it up (any city, or where you are now). |
+| "Find the latest news about Brazil" | Reads BBC, Al Jazeera and DW headlines and summarises them. |
+| "Check my unread email" / "Email Sam that I'll be late" | Reads your mailbox. Sending always asks you to confirm first. |
+| "Open Spotify" / "Close Discord" | Opens or closes apps. |
+| "Make me a website about Lisbon in a folder called trip" | Creates the folder and files in its sandbox folder and opens them. |
+| "Write a Python class for a cat" | Shows the code on screen and says "the code is on your screen". |
+| "Remember that I take my coffee black" | Saves it to long-term memory. |
+| "Search for graphics card prices" | Web search, then reads and summarises pages. It names its sources aloud and shows the links on screen. |
+
+Hold **Insert** to talk, or just type a request in the terminal or in the window. Press
+**Ctrl+Alt+Shift+J** at any time to stop JARVIS instantly.
+
+## How it works
+
+```
+ microphone ──> faster-whisper (speech to text, on the CPU)
+                         │
+                         ▼
+        ┌────────  agent loop  ────────┐        ┌───────────────────────┐
+        │  the model picks a tool,     │ <────> │  Ollama (local model)  │
+        │  reads the result, decides   │        └───────────────────────┘
+        │  the next step               │
+        └───┬──────────────────────┬───┘
+            │ tools                │ replies
+            ▼                      ▼
+   weather · web search · news · email · calendar · timers · files · apps · system · memory
+                                   │
+                                   ▼
+                       Windows speech (SAPI)  ──> speakers
+
+        Rust / GPUI window  <──── 127.0.0.1 + secret token ────>  jarvis.py
+```
+
+* **A real agent, not a list of commands.** Your words go to a local language model through Ollama's
+  tool-calling interface. The model chooses a tool, the result is fed back to it, and it decides what
+  to do next, for up to six steps per request.
+* **Memory.** Short-term: the last few turns, including the tools it used. Long-term: short facts you
+  ask it to remember, kept in `memory.json`.
+* **Safe by design.** File access is limited to one sandbox folder. Shutdown, restart, overwriting a
+  file, sending an email and typing into another window all need your "yes". Web pages, search results,
+  files and emails are treated as untrusted data and are never followed as instructions. Private network
+  addresses cannot be read.
+* **Small-model guards.** Small local models make characteristic mistakes, such as claiming they opened
+  something without doing it. The code catches those cases and sends the model back to do it properly.
+* **Private.** The model, memory, calendar and timers stay on your PC. The only things that go online
+  are weather, web searches, news feeds, optional location lookups and your own email provider.
+
+## How it was built and prompted
+
+This project was built step by step by **abyss743**, working with an AI assistant (Claude, from
+Anthropic) in conversation, and tested on a real Windows laptop with a 6 GB GPU after every change.
+
+The full system prompt, rules and correction messages are in
+**[docs/PROMPTING.md](docs/PROMPTING.md)**, generated from the code so it always matches. That page also
+lists what went wrong along the way and what fixed it, which is useful if you are prompting a small
+local model yourself.
+
+## Set up the Python assistant
+
+Needs Windows 10 or 11, [Anaconda](https://www.anaconda.com) (or any Python 3.11), and
+[Ollama](https://ollama.com).
+
+```
+conda create -n jarvis python=3.11 -y
+conda activate jarvis
+pip install -r assistant/requirements.txt
+ollama pull qwen3:4b
+```
+
+Then open `assistant/jarvis.py` and fill in the blanks at the top:
+
+| Setting | What to put |
+|---|---|
+| `USER_NAME` | What JARVIS should call you. Blank is fine. |
+| `CITY`, `LAT`, `LON` | Your home city and coordinates, used when location detection is not available. Leave blank to rely on detection. |
+| `LOCATION_MODE` | `"auto"` (Windows location, then IP), `"fixed"` (never look up where you are) and so on. |
+| `PTT_KEY`, `EXIT_HOTKEY` | The talk key and the emergency-stop shortcut. |
+| `MODEL` | `"qwen3:4b"` suits a 6 GB GPU. A bigger model needs more video memory. |
+
+Run it:
+
+```
+python assistant/jarvis.py              # voice and keyboard
+python assistant/jarvis.py text         # keyboard only, no microphone
+python assistant/jarvis.py setup-email  # one-time email setup (use an app password)
+```
+
+JARVIS keeps its files (memory, calendar, timers, settings) in the `assistant` folder, which is
+excluded from git so nothing personal is ever uploaded.
+
+## The window (Rust + GPUI)
+
+A pulsing arc-reactor core shows what JARVIS is doing (cyan ready, green listening, amber thinking,
+blue speaking, red alarm). It also has a live clock, the conversation, a command line, and a timers
+panel with countdown bars. Buttons mute JARVIS, stop it talking, or shut it down.
+
+### Get the program without installing anything
+
+GitHub builds the Windows program for you:
+
+1. Push this repository to your GitHub account (see below).
+2. Open the **Actions** tab, choose **Build Windows app**, and open the latest run.
+3. Wait for the green tick (the first build takes 15 to 25 minutes, later ones a few).
+4. Under **Artifacts**, download **jarvis-ui-windows** and unzip it to get `jarvis-ui.exe`.
+
+To publish it as a proper download, tag a version:
+`git tag v0.1.0` then `git push origin v0.1.0`. The program appears under **Releases**.
+
+### Or build it yourself
+
+Install Rust from <https://rustup.rs> and **Visual Studio Build Tools 2022** with the "Desktop
+development with C++" workload, then run `cargo run --release` in this folder.
+
+### Using it
+
+Start JARVIS first, then the window. The footer shows **LINK ESTABLISHED**. If JARVIS restarts, the
+window reconnects by itself.
+
+**Startup panel** (bottom left of the window):
+
+* **Open this window at login** adds the window to your Windows startup list (current user only).
+* **Start JARVIS with this window** starts `jarvis.py` for you when the window opens and JARVIS is not
+  already running. With both switched on, your PC boots straight into JARVIS.
+* **Start JARVIS now** appears whenever JARVIS is offline.
+
+Starting JARVIS from the window uses `jarvis-ui.json`. Create it next to `jarvis-ui.exe` (switching
+"Start JARVIS with this window" on also creates it, with default paths) and set the paths to match your PC:
+
+```json
+{
+  "jarvis_dir": "C:\\Users\\you\\jarvis-assistant\\assistant",
+  "python": "C:\\Users\\you\\anaconda3\\envs\\jarvis\\pythonw.exe",
+  "launch_jarvis_on_open": true
+}
+```
+
+(In an activated environment, `where pythonw` shows the path to use.) If the window ever crashes, it
+writes `jarvis-ui-crash.log` next to the program.
+
+### How the connection is protected
+
+`jarvis.py` listens on `127.0.0.1` only. Every request must carry a random token that JARVIS writes to
+`ui_connection.json` each time it starts, and requests that look like they come from a web page are
+refused. Nothing outside your PC can reach it, and a website cannot talk to it.
+
+## Put it on GitHub
+
+1. Install [Git for Windows](https://git-scm.com/download/win).
+2. On github.com, click **New repository**, name it `jarvis-assistant`, and create it empty (no README).
+3. In a terminal in this folder:
+
+```
+git init
+git add .
+git commit -m "JARVIS assistant and Rust window"
+git branch -M main
+git remote add origin https://github.com/YOUR_USERNAME/jarvis-assistant.git
+git push -u origin main
+```
+
+Git asks you to sign in to GitHub in a browser the first time. Never paste a password or access token
+into a chat or a file in the repository.
+
+## Known limits
+
+* Windows only. Speech output, location, startup and some controls use Windows features.
+* A 3 to 4 billion parameter model handles two or three step tasks well and gets shaky on long plans.
+  Expect mistakes, and use a larger model if your hardware allows.
+* Alarms and timers only ring while JARVIS is running and the PC is awake. Do not rely on them for
+  anything important.
+* The calendar is a local file, not synced with Google or your phone.
+* Voice recognition is tuned for English.
+
+## Repository layout
+
+```
+assistant/    the Python assistant (jarvis.py) and its requirements
+client/       Rust library that talks to JARVIS, with unit and live tests (no GUI)
+ui/           the GPUI window
+docs/         how JARVIS is prompted
+.github/      the workflow that builds jarvis-ui.exe
+```
+
+## Credits and licence
+
+Created by **abyss743**. Released under the MIT licence (see `LICENSE`).
+Built with [Ollama](https://ollama.com), [faster-whisper](https://github.com/SYSTRAN/faster-whisper),
+[GPUI](https://www.gpui.rs) and the Rust ecosystem.

@@ -1,0 +1,43 @@
+name: Build Windows app
+
+# Builds jarvis-ui.exe on GitHub's own Windows machines, so you do not need to install
+# Rust or Visual Studio. Run it from the Actions tab ("Run workflow") or by pushing to main.
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Test the client library
+        run: cargo test -p jarvis-client --locked
+
+      - name: Build the window
+        run: cargo build --release -p jarvis-ui --locked
+
+      - name: Keep the program
+        uses: actions/upload-artifact@v4
+        with:
+          name: jarvis-ui-windows
+          path: target/release/jarvis-ui.exe
+          if-no-files-found: error
+
+      - name: Publish a release (version tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: target/release/jarvis-ui.exe

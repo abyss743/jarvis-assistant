@@ -1,0 +1,8 @@
+[workspace]
+resolver = "2"
+members = ["client", "ui"]
+# `cargo run --release` from this folder starts the window.
+default-members = ["ui"]
+
+[profile.release]
+opt-level = 3

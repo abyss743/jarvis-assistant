@@ -1,0 +1,23 @@
+# Rust
+target/
+*.exe
+
+# Python
+__pycache__/
+*.pyc
+
+# Things JARVIS creates on your own PC. They hold personal data or secrets
+# (ui_connection.json contains the window's secret token), so never commit them.
+assistant/memory.json
+assistant/calendar.json
+assistant/timers.json
+assistant/location.json
+assistant/email_config.json
+assistant/ui_connection.json
+assistant/last_briefing.txt
+assistant/models/
+assistant/workspace/
+
+# The window's own files
+jarvis-ui.json
+jarvis-ui-crash.log
