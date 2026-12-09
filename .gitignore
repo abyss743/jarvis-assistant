@@ -21,3 +21,6 @@ assistant/workspace/
 # The window's own files
 jarvis-ui.json
 jarvis-ui-crash.log
+assistant/jarvis.log
+assistant/jarvis.log.old
+jarvis-launch.log

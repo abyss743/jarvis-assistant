@@ -23,10 +23,15 @@ display with the conversation, your timers and alarms.
 | "Make me a website about Lisbon in a folder called trip" | Creates the folder and files in its sandbox folder and opens them. |
 | "Write a Python class for a cat" | Shows the code on screen and says "the code is on your screen". |
 | "Remember that I take my coffee black" | Saves it to long-term memory. |
+| "What's on my screen?" / "Read the screenshot I just copied" | Looks at your screen or at an image on the clipboard (Win+Shift+S to snip) with a small local vision model and answers questions about it. |
 | "Search for graphics card prices" | Web search, then reads and summarises pages. It names its sources aloud and shows the links on screen. |
 
-Hold **Insert** to talk, or just type a request in the terminal or in the window. Press
-**Ctrl+Alt+Shift+J** at any time to stop JARVIS instantly.
+Hold **Insert** to talk, or just type a request in the terminal or in the window. You can talk or
+type while JARVIS is still thinking; requests queue up in order. Say or type **"stop"** to silence an
+alarm or a reply at once. Press **Ctrl+Alt+Shift+J** at any time to stop JARVIS instantly.
+
+Timers and alarms **ring** (an alarm tone), on their own thread, so a 30 second timer is on time even
+if JARVIS is busy thinking. Press Insert, type anything, say "stop" or click STOP to silence it.
 
 ## How it works
 
@@ -58,6 +63,10 @@ Hold **Insert** to talk, or just type a request in the terminal or in the window
   file, sending an email and typing into another window all need your "yes". Web pages, search results,
   files and emails are treated as untrusted data and are never followed as instructions. Private network
   addresses cannot be read.
+* **Responsive.** Listening, typing and timers each run on their own thread, so the assistant never
+  goes deaf while the model is thinking and an alarm never waits for it. Qwen3's "thinking" mode is
+  switched off by default (`THINKING = False`), which cuts answers from tens of seconds to a few.
+* **It can see.** A second, small vision model reads screenshots. See "Seeing the screen" below.
 * **Small-model guards.** Small local models make characteristic mistakes, such as claiming they opened
   something without doing it. The code catches those cases and sends the model back to do it properly.
 * **Private.** The model, memory, calendar and timers stay on your PC. The only things that go online
@@ -83,6 +92,7 @@ conda create -n jarvis python=3.11 -y
 conda activate jarvis
 pip install -r assistant/requirements.txt
 ollama pull qwen3:4b
+ollama pull qwen2.5vl:3b      # optional: lets JARVIS look at your screen and images
 ```
 
 Then open `assistant/jarvis.py` and fill in the blanks at the top:
@@ -94,6 +104,8 @@ Then open `assistant/jarvis.py` and fill in the blanks at the top:
 | `LOCATION_MODE` | `"auto"` (Windows location, then IP), `"fixed"` (never look up where you are) and so on. |
 | `PTT_KEY`, `EXIT_HOTKEY` | The talk key and the emergency-stop shortcut. |
 | `MODEL` | `"qwen3:4b"` suits a 6 GB GPU. A bigger model needs more video memory. |
+| `THINKING` | `False` (default) makes Qwen3 answer fast. `True` lets it reason first, which is slower. |
+| `VISION_MODEL` | The model that reads screenshots. `"qwen2.5vl:3b"` fits a 6 GB GPU. `"gemma3:4b"` also works. |
 
 Run it:
 
@@ -105,6 +117,20 @@ python assistant/jarvis.py setup-email  # one-time email setup (use an app passw
 
 JARVIS keeps its files (memory, calendar, timers, settings) in the `assistant` folder, which is
 excluded from git so nothing personal is ever uploaded.
+
+### Seeing the screen
+
+Ask "what's on my screen?" or "what does this error say?". For a specific part of the screen, press
+**Win+Shift+S**, drag over it, then say "read the image I copied". It can also read an image file in
+the workspace folder. The picture goes only to your local Ollama, never online. It runs only when you
+ask, and if the request did not mention the screen JARVIS asks before capturing it. With a 6 GB GPU
+the first look takes longer because Ollama swaps models in and out of video memory.
+
+### Running without a console window
+
+When the window starts JARVIS it runs without a console, and writes anything it would have printed
+to `assistant/jarvis.log` (and the start-up output to `jarvis-launch.log` next to the window).
+If something goes wrong, those files say why.
 
 ## The window (Rust + GPUI)
 
@@ -119,10 +145,11 @@ GitHub builds the Windows program for you:
 1. Push this repository to your GitHub account (see below).
 2. Open the **Actions** tab, choose **Build Windows app**, and open the latest run.
 3. Wait for the green tick (the first build takes 15 to 25 minutes, later ones a few).
-4. Under **Artifacts**, download **jarvis-ui-windows** and unzip it to get `jarvis-ui.exe`.
+4. Under **Artifacts**, download **jarvis-assistant-bundle**. It holds `jarvis-ui.exe` and the
+   `assistant` folder with `jarvis.py`. (**jarvis-ui-exe** is just the program.)
 
 To publish it as a proper download, tag a version:
-`git tag v0.1.0` then `git push origin v0.1.0`. The program appears under **Releases**.
+`git tag v0.1.0` then `git push origin v0.1.0`. The zip appears under **Releases**.
 
 ### Or build it yourself
 
@@ -131,18 +158,27 @@ development with C++" workload, then run `cargo run --release` in this folder.
 
 ### Using it
 
-Start JARVIS first, then the window. The footer shows **LINK ESTABLISHED**. If JARVIS restarts, the
-window reconnects by itself.
+Just start `jarvis-ui.exe`. **It starts JARVIS for you** and connects as soon as it is up, so the two
+run together. The first start takes up to a minute while the speech model loads; the window shows
+STARTING until then.
 
-**Startup panel** (bottom left of the window):
+How it finds JARVIS, in order:
 
-* **Open this window at login** adds the window to your Windows startup list (current user only).
-* **Start JARVIS with this window** starts `jarvis.py` for you when the window opens and JARVIS is not
-  already running. With both switched on, your PC boots straight into JARVIS.
-* **Start JARVIS now** appears whenever JARVIS is offline.
+1. `jarvis.py` next to the window (`assistant/jarvis.py` in the bundle).
+2. The folder it remembers. Whenever JARVIS is running it tells the window where it lives and which
+   Python runs it, and the window saves that in `jarvis-ui.json`. So if you run
+   `python jarvis.py` yourself once, the window knows from then on.
+3. A conda environment called `jarvis` in the usual Anaconda or Miniconda folders.
 
-Starting JARVIS from the window uses `jarvis-ui.json`. Create it next to `jarvis-ui.exe` (switching
-"Start JARVIS with this window" on also creates it, with default paths) and set the paths to match your PC:
+The Startup panel (bottom left) shows the folder and Python it found, and has the controls:
+
+* **Open this window at login** adds it to your Windows startup list (current user only).
+* **Start JARVIS with this window** (on by default) starts JARVIS when the window opens and it is not
+  already running.
+* **Start JARVIS now** appears whenever JARVIS is offline. If it cannot start, the conversation panel
+  shows the reason and the last lines of the log.
+
+You can set the paths by hand in `jarvis-ui.json`, next to the window:
 
 ```json
 {
@@ -152,8 +188,13 @@ Starting JARVIS from the window uses `jarvis-ui.json`. Create it next to `jarvis
 }
 ```
 
-(In an activated environment, `where pythonw` shows the path to use.) If the window ever crashes, it
+(In an activated environment, `where pythonw` shows the path.) If the window itself ever crashes it
 writes `jarvis-ui-crash.log` next to the program.
+
+The command line works like a normal text box: type, Enter to send, **Ctrl+A** select all,
+**Shift+arrows** (add **Ctrl** for whole words) to select, **Ctrl+C / X / V** to copy, cut and paste,
+Home, End, Delete, and Esc to clear. Long replies wrap, and the window keeps up to 500 characters
+per request.
 
 ### How the connection is protected
 

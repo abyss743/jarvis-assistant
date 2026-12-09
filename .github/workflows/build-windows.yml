@@ -2,6 +2,9 @@ name: Build Windows app
 
 # Builds jarvis-ui.exe on GitHub's own Windows machines, so you do not need to install
 # Rust or Visual Studio. Run it from the Actions tab ("Run workflow") or by pushing to main.
+# It produces two downloads:
+#   jarvis-assistant-bundle  the window together with jarvis.py, ready to run
+#   jarvis-ui-exe            just the program
 
 on:
   push:
@@ -29,15 +32,37 @@ jobs:
       - name: Build the window
         run: cargo build --release -p jarvis-ui --locked
 
-      - name: Keep the program
+      - name: Assemble the bundle
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path bundle/assistant | Out-Null
+          Copy-Item target/release/jarvis-ui.exe -Destination bundle/
+          Copy-Item assistant/jarvis.py, assistant/requirements.txt -Destination bundle/assistant/
+          Copy-Item README.md, LICENSE -Destination bundle/
+
+      - name: Keep the bundle
         uses: actions/upload-artifact@v4
         with:
-          name: jarvis-ui-windows
+          name: jarvis-assistant-bundle
+          path: bundle
+          if-no-files-found: error
+
+      - name: Keep the program on its own
+        uses: actions/upload-artifact@v4
+        with:
+          name: jarvis-ui-exe
           path: target/release/jarvis-ui.exe
           if-no-files-found: error
+
+      - name: Zip the bundle (version tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: Compress-Archive -Path bundle/* -DestinationPath jarvis-assistant-windows.zip
 
       - name: Publish a release (version tags only)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: target/release/jarvis-ui.exe
+          files: |
+            jarvis-assistant-windows.zip
+            target/release/jarvis-ui.exe

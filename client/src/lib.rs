@@ -5,6 +5,7 @@
 //! HTTP/1.1 with JSON bodies, so this crate needs nothing but `std`, `serde` and `serde_json`.
 
 pub mod autostart;
+pub mod field;
 pub mod settings;
 
 use serde::{Deserialize, Serialize};
@@ -133,6 +134,12 @@ pub struct State {
     pub text_only: bool,
     #[serde(default)]
     pub model: String,
+    /// The folder JARVIS runs from, and the Python running it. The window remembers these
+    /// so it can start JARVIS next time.
+    #[serde(default)]
+    pub base_dir: String,
+    #[serde(default)]
+    pub python: String,
     /// JARVIS's local time, "2026-11-24T20:30:05".
     #[serde(default)]
     pub now: String,

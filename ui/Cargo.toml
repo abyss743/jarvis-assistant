@@ -8,3 +8,6 @@ authors = ["abyss743"]
 [dependencies]
 gpui = "0.2.2"
 jarvis-client = { path = "../client" }
+
+[build-dependencies]
+winresource = "0.1"

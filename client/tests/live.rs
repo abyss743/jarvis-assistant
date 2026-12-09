@@ -20,6 +20,9 @@ fn live_round_trip() {
     let s = c.state().expect("state");
     assert_eq!(s.status, "idle");
     assert!(!s.model.is_empty());
+    // JARVIS tells the window where it lives and which Python runs it, so the window can
+    // start it next time.
+    assert!(!s.base_dir.is_empty() && !s.python.is_empty(), "base_dir {:?}, python {:?}", s.base_dir, s.python);
     assert!(s.timers.is_empty());
 
     // timers: set, see a live countdown, cancel
