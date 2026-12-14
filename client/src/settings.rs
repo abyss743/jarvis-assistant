@@ -367,8 +367,13 @@ mod tests {
 
     #[test]
     fn pick_python_takes_the_first_that_exists_or_falls_back_to_path() {
-        let c = vec![PathBuf::from("/a/pythonw"), PathBuf::from("/b/pythonw"), PathBuf::from("pythonw")];
-        assert_eq!(pick_python(&c, |p| p == Path::new("/b/pythonw")), PathBuf::from("/b/pythonw"));
+        // "/a/x" is not an absolute path on Windows (no drive letter), so build real absolute
+        // paths from the temp folder, which is absolute on every system.
+        let base = std::env::temp_dir();
+        let a = base.join("a").join("pythonw");
+        let b = base.join("b").join("pythonw");
+        let c = vec![a.clone(), b.clone(), PathBuf::from("pythonw")];
+        assert_eq!(pick_python(&c, |p| p == b.as_path()), b);
         assert_eq!(pick_python(&c, |_| false), PathBuf::from("pythonw"), "a bare name is left for the PATH");
         assert!(!pick_python(&[], |_| false).as_os_str().is_empty());
     }
