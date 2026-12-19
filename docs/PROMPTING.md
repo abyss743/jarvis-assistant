@@ -12,9 +12,10 @@ so it matches what the model actually receives. `<YOUR_NAME>` is the `USER_NAME`
 4. **The tool list** (names, descriptions and parameters, in Ollama's tool-calling format)
 5. **The recent conversation**, including earlier tool calls and their results
 
-For Qwen3 models the prompt also ends with the soft switch `/no_think`, and the request carries
-`"think": false`, because Qwen3 otherwise reasons for 20 to 30 seconds before every answer. Set
-`THINKING = True` to turn reasoning back on.
+For Qwen3 models that can switch reasoning off, the prompt also ends with the soft switch `/no_think`
+and the request carries `"think": false`, because Qwen3 otherwise reasons for 20 to 30 seconds before
+every answer. The default model, `qwen3:4b-instruct-2507-q4_K_M`, never reasons, so it needs neither.
+Set `THINKING = True` to turn reasoning back on for models that support it.
 
 ## The persona
 
@@ -119,5 +120,8 @@ These all came from real mistakes made by a 3 to 4 billion parameter model runni
   the queue, so it works even while the model is busy.
 * **Turn reasoning off when speed matters.** For a voice assistant, a fast, slightly less careful
   answer beats a slow, careful one.
+* **Check which variant of a model you pulled.** A thinking-only model cannot be told to stop
+  reasoning, and writes its reasoning first, ending with `</think>` and no opening tag. The code strips
+  everything up to the last `</think>`, but the real fix is to use the instruct variant.
 * **Use a second, small model for images.** The text model cannot see. A small vision model describes
   the screenshot, and the text model answers from that description.

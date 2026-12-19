@@ -62,7 +62,7 @@ USER_NAME = ""                    # <-- your name, what JARVIS calls you (blank 
 ADDRESS = "sir"
 LOCATION_HELP = ("I do not know where you are yet. Set CITY, LAT and LON at the top of jarvis.py, "
                  "or switch on Windows location services.")
-MODEL = "qwen3:4b"                 # fits a 6 GB GPU. "qwen2.5:3b" also works, a little weaker
+MODEL = "qwen3:4b-instruct-2507-q4_K_M"   # fast and does not "think" aloud. Fits a 6 GB GPU. ("qwen3:4b" may be the slow thinking-only version)
 OLLAMA = "http://localhost:11434"
 NUM_CTX = 8192                    # room for tool definitions + memory + history
 THINKING = False                  # qwen3 models "think" for many seconds before answering; off is much faster
@@ -296,7 +296,7 @@ def to_english(text):
 
 def speakable(text):
     """What actually gets spoken: no links, no markdown symbols, English only."""
-    t = re.sub(r"[*_`#>|]+", " ", CODE_BLOCK.sub(" ", text))
+    t = re.sub(r"[*_`#>|]+", " ", CODE_BLOCK.sub(" ", clean(text)))   # never read reasoning aloud
     t = URL_RE.sub("", t)
     t = DOMAIN_RE.sub(r"\1", t)
     t = re.sub(r"\(\s*\)|\[\s*\]", "", t)
@@ -1997,12 +1997,17 @@ def build_system_prompt():
 
 
 def think_disabled():
-    return MODEL.lower().startswith("qwen3") and not THINKING
+    """True when we ask a Qwen3 model not to reason. Instruct models never reason, so they need no switch."""
+    name = MODEL.lower()
+    return name.startswith("qwen3") and "instruct" not in name and not THINKING
 
 
 def think_args():
     """Qwen3 reasons at length before answering unless told not to, which costs 20 to 30 seconds."""
     return {"think": False} if think_disabled() else {}
+
+
+THINK_NOTE = {"shown": False}
 
 
 def chat(messages):
@@ -2013,11 +2018,24 @@ def chat(messages):
         timeout=180,
     )
     r.raise_for_status()
-    return r.json()["message"]
+    message = r.json()["message"]
+    if think_disabled() and not THINK_NOTE["shown"] and (
+            "</think>" in (message.get("content") or "") or message.get("thinking")):
+        THINK_NOTE["shown"] = True
+        print(f"  [note] {MODEL} reasons even with thinking switched off, so its replies are slow. "
+              "For fast replies use a non-thinking model: ollama pull qwen3:4b-instruct-2507-q4_K_M "
+              "and set MODEL to that name.")
+    return message
 
 
 def clean(text):
-    text = re.sub(r"(?s)<think>.*?</think>", "", text or "")
+    """Remove the model's reasoning. Thinking-only models (such as Qwen3-4B-Thinking) write their
+    reasoning first and end it with </think> with NO opening tag, so keep only what follows it."""
+    text = text or ""
+    if "</think>" in text:
+        text = text.rsplit("</think>", 1)[1]
+    text = re.sub(r"(?s)<think>.*?</think>", "", text)
+    text = re.sub(r"(?s)<think>.*\Z", "", text)              # an unfinished block: drop it
     return re.sub(r"\s*/no_think\b", "", text).strip()
 
 
@@ -2210,7 +2228,11 @@ def run_agent(user_text, history):
                 result = execute_tool(name, raw)
                 messages.append({"role": "tool", "tool_name": name, "content": result})
             continue
-        reply = clean(msg.get("content")) or f"Done, {ADDRESS}."
+        raw = msg.get("content") or ""
+        reply = clean(raw)
+        if not reply:      # nothing left after removing reasoning: say so, do not stay silent
+            reply = (f"I lost my train of thought, {ADDRESS}. Might you ask again?" if raw.strip()
+                     else f"Done, {ADDRESS}.")
         prose = CODE_BLOCK.sub("", reply)     # code samples are not claims
         if not used_tool and not denial_nudged and (DENIAL.search(prose)
                                                     or DENIAL_ACCESS.search(prose)):

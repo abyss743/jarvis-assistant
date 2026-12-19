@@ -64,8 +64,9 @@ if JARVIS is busy thinking. Press Insert, type anything, say "stop" or click STO
   files and emails are treated as untrusted data and are never followed as instructions. Private network
   addresses cannot be read.
 * **Responsive.** Listening, typing and timers each run on their own thread, so the assistant never
-  goes deaf while the model is thinking and an alarm never waits for it. Qwen3's "thinking" mode is
-  switched off by default (`THINKING = False`), which cuts answers from tens of seconds to a few.
+  goes deaf while the model is thinking and an alarm never waits for it. It defaults to a
+  non-thinking model, because a model that reasons first takes tens of seconds to answer. If a
+  reasoning model is used anyway, its reasoning is stripped and never shown or spoken.
 * **It can see.** A second, small vision model reads screenshots. See "Seeing the screen" below.
 * **Small-model guards.** Small local models make characteristic mistakes, such as claiming they opened
   something without doing it. The code catches those cases and sends the model back to do it properly.
@@ -91,7 +92,7 @@ Needs Windows 10 or 11, [Anaconda](https://www.anaconda.com) (or any Python 3.11
 conda create -n jarvis python=3.11 -y
 conda activate jarvis
 pip install -r assistant/requirements.txt
-ollama pull qwen3:4b
+ollama pull qwen3:4b-instruct-2507-q4_K_M
 ollama pull qwen2.5vl:3b      # optional: lets JARVIS look at your screen and images
 ```
 
@@ -103,8 +104,8 @@ Then open `assistant/jarvis.py` and fill in the blanks at the top:
 | `CITY`, `LAT`, `LON` | Your home city and coordinates, used when location detection is not available. Leave blank to rely on detection. |
 | `LOCATION_MODE` | `"auto"` (Windows location, then IP), `"fixed"` (never look up where you are) and so on. |
 | `PTT_KEY`, `EXIT_HOTKEY` | The talk key and the emergency-stop shortcut. |
-| `MODEL` | `"qwen3:4b"` suits a 6 GB GPU. A bigger model needs more video memory. |
-| `THINKING` | `False` (default) makes Qwen3 answer fast. `True` lets it reason first, which is slower. |
+| `MODEL` | `"qwen3:4b-instruct-2507-q4_K_M"` is fast and suits a 6 GB GPU. Avoid the plain `qwen3:4b` tag: it can be the thinking-only version, which reasons for tens of seconds. A bigger model needs more video memory. |
+| `THINKING` | `False` (default) asks Qwen3 models that can switch reasoning off not to reason. Thinking-only models ignore it, so use the instruct model above. |
 | `VISION_MODEL` | The model that reads screenshots. `"qwen2.5vl:3b"` fits a 6 GB GPU. `"gemma3:4b"` also works. |
 
 Run it:
@@ -219,6 +220,19 @@ git push -u origin main
 
 Git asks you to sign in to GitHub in a browser the first time. Never paste a password or access token
 into a chat or a file in the repository.
+
+## If replies are slow, or you see the model "thinking" out loud
+
+You are probably using a thinking-only model. JARVIS removes the reasoning from what it shows and
+speaks, and prints a one-time note in its log, but the model still takes a long time. Fix it by using the
+instruct model:
+
+```
+ollama pull qwen3:4b-instruct-2507-q4_K_M
+```
+
+then set `MODEL = "qwen3:4b-instruct-2507-q4_K_M"` at the top of `assistant/jarvis.py` and restart.
+Once it works you can free the disk space with `ollama rm qwen3:4b`.
 
 ## Known limits
 
