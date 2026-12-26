@@ -40,8 +40,8 @@ const MONO: &str = "Consolas";
 
 /// How many characters of the command line are drawn at once.
 const INPUT_COLUMNS: usize = 74;
-/// JARVIS accepts at most this many characters per request.
-const MAX_INPUT: usize = 500;
+/// JARVIS accepts at most this many characters per request. Longer pastes are cut at this point.
+const MAX_INPUT: usize = 50_000;
 
 /// A colour with transparency, e.g. a(CYAN, 0x40).
 fn a(color: u32, alpha: u8) -> Rgba {
@@ -50,7 +50,8 @@ fn a(color: u32, alpha: u8) -> Rgba {
 
 /// Spaces that never collapse or get trimmed, so the caret always sits where the text ends.
 fn nb(s: &str) -> String {
-    s.replace(' ', "\u{a0}")
+    // A line break in the command line is drawn as a return symbol.
+    s.replace(' ', "\u{a0}").replace('\n', "\u{23ce}")
 }
 
 fn status_color(status: &str, online: bool) -> u32 {
@@ -499,6 +500,9 @@ impl JarvisUi {
         let ctrl = ks.modifiers.control || ks.modifiers.platform;
         let shift = ks.modifiers.shift;
         match ks.key.as_str() {
+            "enter" if shift => {
+                self.field.insert("\n");
+            }
             "enter" => self.submit(cx),
             "escape" => self.field.clear(),
             "backspace" => self.field.backspace(ctrl),

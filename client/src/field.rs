@@ -84,10 +84,14 @@ impl TextField {
     /// control characters are dropped. Returns false if the length limit cut the text short.
     pub fn insert(&mut self, s: &str) -> bool {
         self.delete_selection();
-        let clean: Vec<char> = s
+        // Line breaks are kept (a pasted document keeps its paragraphs); tabs become spaces and
+        // other control characters are dropped.
+        let normalized = s.replace("\r\n", "\n").replace('\r', "\n");
+        let clean: Vec<char> = normalized
             .chars()
             .filter_map(|c| match c {
-                '\n' | '\r' | '\t' => Some(' '),
+                '\n' => Some('\n'),
+                '\t' => Some(' '),
                 c if c.is_control() => None,
                 c => Some(c),
             })
@@ -95,9 +99,8 @@ impl TextField {
         let room = self.max_len.saturating_sub(self.chars.len());
         let fits = clean.len() <= room;
         let take = clean.len().min(room);
-        for (i, c) in clean.into_iter().take(take).enumerate() {
-            self.chars.insert(self.caret + i, c);
-        }
+        // One splice, not one insert per character: a large paste stays instant.
+        self.chars.splice(self.caret..self.caret, clean.into_iter().take(take));
         self.caret += take;
         fits
     }
@@ -369,11 +372,43 @@ mod tests {
     }
 
     #[test]
-    fn line_breaks_become_spaces_and_control_characters_vanish() {
+    fn line_breaks_are_kept_tabs_become_spaces_and_control_characters_vanish() {
         let mut f = TextField::new(100);
-        let complete = f.insert("one\ntwo\r\nthree\tfour\u{0}\u{7}");
+        let complete = f.insert("one\ntwo\r\nthree\rfour\tfive\u{0}\u{7}");
         assert!(complete);
-        assert_eq!(f.text(), "one two  three four");
+        assert_eq!(f.text(), "one\ntwo\nthree\nfour five", "CRLF and CR become one line break each");
+    }
+
+    #[test]
+    fn a_fifty_thousand_character_paste_is_instant_and_lands_in_the_right_place() {
+        let mut f = TextField::new(50_000);
+        f.insert("start end");
+        for _ in 0..3 {
+            f.left(false, false); // three single steps: the caret sits between "start " and "end"
+        }
+        let block = "abcdefghij".repeat(4_000); // 40,000 characters
+        let began = std::time::Instant::now();
+        assert!(f.insert(&block));
+        assert!(began.elapsed() < std::time::Duration::from_secs(1), "took {:?}", began.elapsed());
+        assert_eq!(f.text().chars().count(), 40_009);
+        assert!(f.text().starts_with("start abcdefghij") && f.text().ends_with("end"));
+        assert_eq!(f.caret(), 6 + 40_000, "the caret ends after what was pasted");
+    }
+
+    #[test]
+    fn the_fifty_thousand_limit_cuts_and_says_so() {
+        let mut f = TextField::new(50_000);
+        assert!(!f.insert(&"x".repeat(60_000)));
+        assert_eq!(f.text().chars().count(), 50_000);
+        assert!(!f.insert("more"), "a full box accepts nothing more");
+    }
+
+    #[test]
+    fn copying_a_selection_keeps_its_line_breaks() {
+        let mut f = TextField::new(100);
+        f.insert("first\nsecond");
+        f.select_all();
+        assert_eq!(f.selected_text().as_deref(), Some("first\nsecond"));
     }
 
     #[test]

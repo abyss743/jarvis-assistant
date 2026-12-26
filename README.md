@@ -111,6 +111,8 @@ Then open `assistant/jarvis.py` and fill in the blanks at the top:
 | `VISION_MODEL` | The model that reads screenshots. `"qwen2.5vl:3b"` fits a 6 GB GPU. `"gemma3:4b"` also works. |
 | `CREATOR` | Who built JARVIS. It says this when asked "who made you?". |
 | `SAVE_CONVERSATIONS` | `True` (default) remembers conversations between runs, on this PC only. `False` keeps nothing. |
+| `MAX_INPUT_CHARS` | Longest message accepted, 50,000 characters by default. |
+| `LONG_INPUT_CHARS` | Messages longer than this (3,000 by default) are saved as a file instead of being sent whole. |
 
 Run it:
 
@@ -129,6 +131,12 @@ excluded from git so nothing personal is ever uploaded.
 summarise it. Or copy a file in File Explorer (right-click, Copy) and say "read the file I copied".
 Scanned PDFs (pictures of pages) have no text to read, and old `.doc` files must be saved as `.docx`
 first. This needs `pip install pypdf`.
+
+**Long messages.** You can type or paste up to 50,000 characters, and line breaks are kept (Shift+Enter adds
+one by hand). Anything over about 3,000 characters is saved as `pasted-<time>.txt` in the workspace folder, and
+JARVIS gets the start plus a pointer to the file, so a big paste can never overflow the model's memory. Ask it
+to "summarise that" and it reads the whole file piece by piece, then combines the pieces. The same works for
+any long PDF, Word or text file. Delete old `pasted-*.txt` files whenever you like.
 
 **Stopping.** Say or type "stop" or "cancel that", or press STOP in the window. JARVIS closes its
 connection to the model, forgets anything queued behind the request, and runs no further actions. It then
