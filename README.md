@@ -24,6 +24,8 @@ display with the conversation, your timers and alarms.
 | "Write a Python class for a cat" | Shows the code on screen and says "the code is on your screen". |
 | "Remember that I take my coffee black" | Saves it to long-term memory. |
 | "What's on my screen?" / "Read the screenshot I just copied" | Looks at your screen or at an image on the clipboard (Win+Shift+S to snip) with a small local vision model and answers questions about it. |
+| "Summarise this PDF" / "Read report.docx" | Reads PDF and Word (.docx) files from the workspace folder, or the file you just copied in File Explorer. Long documents are read in parts. |
+| "Stop" / "Cancel that" | Stops what JARVIS is doing straight away: the model's answer, anything still queued, and any action that has not run yet. |
 | "Search for graphics card prices" | Web search, then reads and summarises pages. It names its sources aloud and shows the links on screen. |
 
 Hold **Insert** to talk, or just type a request in the terminal or in the window. You can talk or
@@ -107,6 +109,8 @@ Then open `assistant/jarvis.py` and fill in the blanks at the top:
 | `MODEL` | `"qwen3:4b-instruct-2507-q4_K_M"` is fast and suits a 6 GB GPU. Avoid the plain `qwen3:4b` tag: it can be the thinking-only version, which reasons for tens of seconds. A bigger model needs more video memory. |
 | `THINKING` | `False` (default) asks Qwen3 models that can switch reasoning off not to reason. Thinking-only models ignore it, so use the instruct model above. |
 | `VISION_MODEL` | The model that reads screenshots. `"qwen2.5vl:3b"` fits a 6 GB GPU. `"gemma3:4b"` also works. |
+| `CREATOR` | Who built JARVIS. It says this when asked "who made you?". |
+| `SAVE_CONVERSATIONS` | `True` (default) remembers conversations between runs, on this PC only. `False` keeps nothing. |
 
 Run it:
 
@@ -118,6 +122,22 @@ python assistant/jarvis.py setup-email  # one-time email setup (use an app passw
 
 JARVIS keeps its files (memory, calendar, timers, settings) in the `assistant` folder, which is
 excluded from git so nothing personal is ever uploaded.
+
+### Documents, stopping, and memory
+
+**Documents.** Put a PDF or Word (`.docx`) file in the workspace folder and ask JARVIS to read or
+summarise it. Or copy a file in File Explorer (right-click, Copy) and say "read the file I copied".
+Scanned PDFs (pictures of pages) have no text to read, and old `.doc` files must be saved as `.docx`
+first. This needs `pip install pypdf`.
+
+**Stopping.** Say or type "stop" or "cancel that", or press STOP in the window. JARVIS closes its
+connection to the model, forgets anything queued behind the request, and runs no further actions. It then
+tells you what had already been done.
+
+**Memory.** JARVIS keeps the last few turns between runs (`assistant/history.json`) and a searchable log
+of every exchange (`assistant/conversations.jsonl`). Ask "what did we talk about yesterday?" and it
+searches the log. Say "forget our conversations" to wipe both. These files stay on your PC and are excluded
+from git. Set `SAVE_CONVERSATIONS = False` to keep nothing.
 
 ### Seeing the screen
 

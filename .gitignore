@@ -24,3 +24,5 @@ jarvis-ui-crash.log
 assistant/jarvis.log
 assistant/jarvis.log.old
 jarvis-launch.log
+assistant/history.json
+assistant/conversations.jsonl

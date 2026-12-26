@@ -8,3 +8,4 @@ comtypes; sys_platform == "win32"
 ddgs
 keyring
 pillow
+pypdf
